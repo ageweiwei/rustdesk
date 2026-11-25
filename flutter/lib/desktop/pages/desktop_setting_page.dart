@@ -1464,6 +1464,9 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
       _OptionCheckBox(context, 'keep-awake-during-incoming-sessions-label',
           kOptionKeepAwakeDuringIncomingSessions,
           reverse: false, enabled: enabled),
+      // Written to the user-local config, which is what `src/tray.rs` reads.
+      _OptionCheckBox(context, 'Hide system tray icon', 'hide-tray',
+          isServer: false, reverse: false, enabled: enabled),
       if (bind.mainIsInstalled())
         _OptionCheckBox(context, 'allow-only-conn-window-open-tip',
             'allow-only-conn-window-open',
