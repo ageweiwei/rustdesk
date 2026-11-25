@@ -577,6 +577,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("ab_web_console_tip", ""),
         ("allow-only-conn-window-open-tip", ""),
         ("Hide system tray icon", ""),
+        ("Hide tray \"Stop service\" menu", ""),
         ("no_need_privacy_mode_no_physical_displays_tip", ""),
         ("Follow remote cursor", ""),
         ("Follow remote window focus", ""),
