@@ -1282,6 +1282,19 @@ pub fn main_set_local_option(key: String, value: String) {
     let is_texture_render_key = key.eq(keys::OPTION_TEXTURE_RENDER);
     let is_d3d_render_key = key.eq(keys::OPTION_ALLOW_D3D_RENDER);
     set_local_option(key, value.clone());
+    // While hidden the tray process exits instead of idling, so nothing is left
+    // behind to notice the option being cleared. Start it again on the way out.
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    if key.eq(keys::OPTION_HIDE_TRAY) && value != "Y" && !crate::check_process("--tray", true) {
+        #[cfg(windows)]
+        {
+            hbb_common::allow_err!(crate::platform::run_as_user(vec!["--tray"]));
+        }
+        #[cfg(not(windows))]
+        {
+            crate::run_me::<&str>(vec!["--tray"]).ok();
+        }
+    }
     let is_render_target =
         |session: &crate::flutter::FlutterSession| session.is_default() || session.is_view_camera();
     if is_texture_render_key {

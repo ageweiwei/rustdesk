@@ -9,8 +9,35 @@ use std::sync::{Arc, Mutex};
 #[cfg(windows)]
 use std::time::Duration;
 
+/// The event loop wakes every 100ms, so 20 wakes is roughly two seconds.
+const HIDE_TRAY_QUERY_TICKS: u32 = 20;
+
+/// Whether the tray icon must stay out of the notification area.
+///
+/// Upstream reads `hide-tray` from the built-in (custom-client) settings only,
+/// so a plain build has no way to reach it. The user-local option is honored as
+/// well, which is what the settings page writes.
+fn hide_tray() -> bool {
+    hide_tray_builtin()
+        || hbb_common::config::LocalConfig::get_option(keys::OPTION_HIDE_TRAY) == "Y"
+}
+
+/// Same question, answered from disk.
+///
+/// The checkbox is ticked by another process, and this process caches the local
+/// config, so the live re-check below has to skip the cache.
+fn hide_tray_from_file() -> bool {
+    hide_tray_builtin()
+        || hbb_common::config::LocalConfig::get_option_from_file(keys::OPTION_HIDE_TRAY) == "Y"
+}
+
+#[inline]
+fn hide_tray_builtin() -> bool {
+    crate::ui_interface::get_builtin_option(keys::OPTION_HIDE_TRAY) == "Y"
+}
+
 pub fn start_tray() {
-    if crate::ui_interface::get_builtin_option(keys::OPTION_HIDE_TRAY) == "Y" {
+    if hide_tray() {
         #[cfg(not(target_os = "macos"))]
         {
             return;
@@ -97,6 +124,8 @@ fn make_tray() -> hbb_common::ResultType<()> {
         }
     };
     let mut _tray_icon: Arc<Mutex<Option<TrayIcon>>> = Default::default();
+    let mut hide_tray_tick: u32 = 0;
+    let mut tray_hidden = false;
 
     let menu_channel = MenuEvent::receiver();
     let tray_channel = TrayEvent::receiver();
@@ -148,7 +177,7 @@ fn make_tray() -> hbb_common::ResultType<()> {
         if let tao::event::Event::NewEvents(tao::event::StartCause::Init) = event {
             // for fixing https://github.com/rustdesk/rustdesk/discussions/10210#discussioncomment-14600745
             // so we start tray, but not to show it
-            if crate::ui_interface::get_builtin_option(keys::OPTION_HIDE_TRAY) == "Y" {
+            if hide_tray() {
                 return;
             }
             // We create the icon once the event loop is actually running
@@ -184,6 +213,21 @@ fn make_tray() -> hbb_common::ResultType<()> {
 
                 let rl = CFRunLoopGetMain();
                 CFRunLoopWakeUp(rl);
+            }
+        }
+
+        // The option is owned by the UI process. Follow it here instead of
+        // waiting for the next logon or the next incoming connection to relaunch
+        // this process.
+        hide_tray_tick += 1;
+        if hide_tray_tick >= HIDE_TRAY_QUERY_TICKS {
+            hide_tray_tick = 0;
+            if let Some(tray) = _tray_icon.lock().unwrap().as_ref() {
+                let hidden = hide_tray_from_file();
+                if hidden != tray_hidden {
+                    allow_err!(tray.set_visible(!hidden));
+                    tray_hidden = hidden;
+                }
             }
         }
 
