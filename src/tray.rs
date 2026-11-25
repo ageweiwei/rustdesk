@@ -12,28 +12,44 @@ use std::time::Duration;
 /// The event loop wakes every 100ms, so 20 wakes is roughly two seconds.
 const HIDE_TRAY_QUERY_TICKS: u32 = 20;
 
-/// Whether the tray icon must stay out of the notification area.
+/// Is a `hide-*` switch on?
 ///
-/// Upstream reads `hide-tray` from the built-in (custom-client) settings only,
-/// so a plain build has no way to reach it. The user-local option is honored as
-/// well, which is what the settings page writes.
+/// `hide-tray` and `hide-stop-service` are built-in (custom-client) options
+/// upstream, so a plain build has no way to reach either: writing them to the
+/// config is a no-op because nothing reads the ordinary option stores.
+/// Consulting the user-local option as well is what makes the settings page
+/// checkboxes work. `from_file` skips this process' cache, which is stale by
+/// definition once another process (the UI) has written the option.
+fn hide_option_on(key: &str, from_file: bool) -> bool {
+    if crate::ui_interface::get_builtin_option(key) == "Y" {
+        return true;
+    }
+    let value = if from_file {
+        hbb_common::config::LocalConfig::get_option_from_file(key)
+    } else {
+        hbb_common::config::LocalConfig::get_option(key)
+    };
+    value == "Y"
+}
+
+/// Whether the tray icon must stay out of the notification area.
 fn hide_tray() -> bool {
-    hide_tray_builtin()
-        || hbb_common::config::LocalConfig::get_option(keys::OPTION_HIDE_TRAY) == "Y"
+    hide_option_on(keys::OPTION_HIDE_TRAY, false)
 }
 
 /// Same question, answered from disk.
-///
-/// The checkbox is ticked by another process, and this process caches the local
-/// config, so the live re-check below has to skip the cache.
 fn hide_tray_from_file() -> bool {
-    hide_tray_builtin()
-        || hbb_common::config::LocalConfig::get_option_from_file(keys::OPTION_HIDE_TRAY) == "Y"
+    hide_option_on(keys::OPTION_HIDE_TRAY, true)
 }
 
-#[inline]
-fn hide_tray_builtin() -> bool {
-    crate::ui_interface::get_builtin_option(keys::OPTION_HIDE_TRAY) == "Y"
+/// Whether the tray menu must drop its `Stop service` entry.
+fn hide_stop_service() -> bool {
+    hide_option_on(keys::OPTION_HIDE_STOP_SERVICE, false)
+}
+
+/// Same question, answered from disk.
+fn hide_stop_service_from_file() -> bool {
+    hide_option_on(keys::OPTION_HIDE_STOP_SERVICE, true)
 }
 
 pub fn start_tray() {
@@ -91,21 +107,18 @@ fn make_tray() -> hbb_common::ResultType<()> {
     let mut event_loop = EventLoopBuilder::new().build();
 
     let tray_menu = Menu::new();
-    let hide_stop_service = crate::ui_interface::get_builtin_option(
-        keys::OPTION_HIDE_STOP_SERVICE,
-    ) == "Y";
+    let mut stop_service_hidden = hide_stop_service();
     // The tray icon is only shown when the service is running, so we don't need to check
     // the `stop-service` option here.
-    let quit_i = if !hide_stop_service {
-        Some(MenuItem::new(translate("Stop service".to_owned()), true, None))
-    } else {
-        None
-    };
+    //
+    // The item is built either way: hiding it later means re-appending the very
+    // same `MenuId`, so the click handler keeps working across a toggle.
+    let quit_i = MenuItem::new(translate("Stop service".to_owned()), true, None);
     let open_i = MenuItem::new(translate("Open".to_owned()), true, None);
-    if let Some(quit_i) = &quit_i {
-        tray_menu.append_items(&[&open_i, quit_i]).ok();
-    } else {
+    if stop_service_hidden {
         tray_menu.append_items(&[&open_i]).ok();
+    } else {
+        tray_menu.append_items(&[&open_i, &quit_i]).ok();
     }
     let tooltip = |count: usize| {
         if count == 0 {
@@ -216,12 +229,23 @@ fn make_tray() -> hbb_common::ResultType<()> {
             }
         }
 
-        // The option is owned by the UI process. Follow it here instead of
+        // The options are owned by the UI process. Follow them here instead of
         // waiting for the next logon or the next incoming connection to relaunch
         // this process.
         hide_tray_tick += 1;
         if hide_tray_tick >= HIDE_TRAY_QUERY_TICKS {
             hide_tray_tick = 0;
+            // `Menu` shares one platform menu through `Rc`, so the clone handed
+            // to the tray follows what is done to `tray_menu` afterwards.
+            let stop_service = hide_stop_service_from_file();
+            if stop_service != stop_service_hidden {
+                stop_service_hidden = stop_service;
+                if stop_service {
+                    tray_menu.remove(&quit_i).ok();
+                } else {
+                    tray_menu.append(&quit_i).ok();
+                }
+            }
             if let Some(tray) = _tray_icon.lock().unwrap().as_ref() {
                 let hidden = hide_tray_from_file();
                 if hidden != tray_hidden {
@@ -232,37 +256,38 @@ fn make_tray() -> hbb_common::ResultType<()> {
         }
 
         if let Ok(event) = menu_channel.try_recv() {
-            if let Some(quit_i) = &quit_i {
-                if event.id == quit_i.id() {
-                    /* failed in windows, seems no permission to check system process
-                    if !crate::check_process("--server", false) {
-                        *control_flow = ControlFlow::Exit;
-                        return;
-                    }
-                    */
-                    // Remove the icon first: on success `uninstall_service()` ends
-                    // this process with `std::process::exit`, which skips the
-                    // destructor that would remove it, leaving a ghost icon behind.
-                    #[cfg(windows)]
-                    let _ = _tray_icon
-                        .lock()
-                        .unwrap()
-                        .as_mut()
-                        .map(|t| t.set_visible(false));
-                    if !crate::platform::uninstall_service(false, false) {
-                        *control_flow = ControlFlow::Exit;
-                    }
-                    // Still alive, so stopping the service failed or was cancelled
-                    // in the UAC prompt. Show the icon again.
-                    #[cfg(windows)]
-                    let _ = _tray_icon
-                        .lock()
-                        .unwrap()
-                        .as_mut()
-                        .map(|t| t.set_visible(true));
-                } else if event.id == open_i.id() {
-                    open_func();
+            if event.id == quit_i.id() {
+                // A click can already be queued by the time the item is removed,
+                // and a hidden entry must not be able to stop the service.
+                if stop_service_hidden {
+                    return;
                 }
+                /* failed in windows, seems no permission to check system process
+                if !crate::check_process("--server", false) {
+                    *control_flow = ControlFlow::Exit;
+                    return;
+                }
+                */
+                // Remove the icon first: on success `uninstall_service()` ends
+                // this process with `std::process::exit`, which skips the
+                // destructor that would remove it, leaving a ghost icon behind.
+                #[cfg(windows)]
+                let _ = _tray_icon
+                    .lock()
+                    .unwrap()
+                    .as_mut()
+                    .map(|t| t.set_visible(false));
+                if !crate::platform::uninstall_service(false, false) {
+                    *control_flow = ControlFlow::Exit;
+                }
+                // Still alive, so stopping the service failed or was cancelled
+                // in the UAC prompt. Show the icon again.
+                #[cfg(windows)]
+                let _ = _tray_icon
+                    .lock()
+                    .unwrap()
+                    .as_mut()
+                    .map(|t| t.set_visible(true));
             } else if event.id == open_i.id() {
                 open_func();
             }

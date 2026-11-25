@@ -1467,6 +1467,9 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
       // Written to the user-local config, which is what `src/tray.rs` reads.
       _OptionCheckBox(context, 'Hide system tray icon', 'hide-tray',
           isServer: false, reverse: false, enabled: enabled),
+      _OptionCheckBox(context, 'Hide tray "Stop service" menu',
+          'hide-stop-service',
+          isServer: false, reverse: false, enabled: enabled),
       if (bind.mainIsInstalled())
         _OptionCheckBox(context, 'allow-only-conn-window-open-tip',
             'allow-only-conn-window-open',

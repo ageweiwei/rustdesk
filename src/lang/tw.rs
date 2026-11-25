@@ -577,6 +577,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("ab_web_console_tip", "開啟 Web 控制台以進行更多操作"),
         ("allow-only-conn-window-open-tip", "只在 RustDesk 視窗開啟時允許連接"),
         ("Hide system tray icon", "隱藏系統通知區圖示"),
+        ("Hide tray \"Stop service\" menu", "隱藏托盤「停止服務」選單項目"),
         ("no_need_privacy_mode_no_physical_displays_tip", "沒有物理螢幕，沒必要使用隱私模式。"),
         ("Follow remote cursor", "跟隨遠端游標"),
         ("Follow remote window focus", "跟隨遠端視窗焦點"),
