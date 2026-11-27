@@ -1281,7 +1281,7 @@ pub fn main_set_env(key: String, value: Option<String>) -> SyncReturn<()> {
 pub fn main_set_local_option(key: String, value: String) {
     let is_texture_render_key = key.eq(keys::OPTION_TEXTURE_RENDER);
     let is_d3d_render_key = key.eq(keys::OPTION_ALLOW_D3D_RENDER);
-    set_local_option(key, value.clone());
+    set_local_option(key.clone(), value.clone());
     // While hidden the tray process exits instead of idling, so nothing is left
     // behind to notice the option being cleared. Start it again on the way out.
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
