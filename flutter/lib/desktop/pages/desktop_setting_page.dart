@@ -1466,9 +1466,10 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
           reverse: false, enabled: enabled),
       // Written to the user-local config, which is what `src/tray.rs` reads.
       //
-      // Both keys need an explicit getter/setter: `option2bool` only treats an
-      // empty value as false for `allow-`/`enable-` prefixes, so these two would
-      // otherwise render as checked on a machine that never set them.
+      // Both need an explicit getter/setter pair rather than the widget's default
+      // plumbing: `option2bool` reads an unset `hide-*` as true, and `bool2option`
+      // stores an empty string for false - so neither "on by default" nor "turned
+      // off on purpose" survives a round trip through them.
       _OptionCheckBox(
         context,
         'Hide system tray icon',
