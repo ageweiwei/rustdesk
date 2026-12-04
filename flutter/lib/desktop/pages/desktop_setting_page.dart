@@ -1465,11 +1465,30 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
           kOptionKeepAwakeDuringIncomingSessions,
           reverse: false, enabled: enabled),
       // Written to the user-local config, which is what `src/tray.rs` reads.
-      _OptionCheckBox(context, 'Hide system tray icon', 'hide-tray',
-          isServer: false, reverse: false, enabled: enabled),
-      _OptionCheckBox(context, 'Hide tray "Stop service" menu',
-          'hide-stop-service',
-          isServer: false, reverse: false, enabled: enabled),
+      //
+      // Both keys need an explicit getter/setter: `option2bool` only treats an
+      // empty value as false for `allow-`/`enable-` prefixes, so these two would
+      // otherwise render as checked on a machine that never set them.
+      _OptionCheckBox(
+        context,
+        'Hide system tray icon',
+        'hide-tray',
+        isServer: false,
+        enabled: enabled,
+        optGetter: () => bind.mainGetLocalOption(key: 'hide-tray') == 'Y',
+        optSetter: (key, value) async =>
+            bind.mainSetLocalOption(key: key, value: value ? 'Y' : 'N'),
+      ),
+      _OptionCheckBox(
+        context,
+        'Hide tray "Stop service" menu',
+        'hide-stop-service',
+        isServer: false,
+        enabled: enabled,
+        optGetter: () => bind.mainGetLocalOption(key: 'hide-stop-service') == 'Y',
+        optSetter: (key, value) async =>
+            bind.mainSetLocalOption(key: key, value: value ? 'Y' : 'N'),
+      ),
       if (bind.mainIsInstalled())
         _OptionCheckBox(context, 'allow-only-conn-window-open-tip',
             'allow-only-conn-window-open',
