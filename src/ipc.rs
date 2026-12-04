@@ -850,6 +850,24 @@ impl Drop for CheckIfRestart {
     }
 }
 
+/// Is the connection manager window supposed to be hidden right now?
+///
+/// `password::hide_cm()` cannot be reused: it lives in the hbb_common submodule
+/// and reads a never-stored `allow-hide-cm` as false, which is precisely the
+/// case this build changes. The same precondition is re-derived here from the
+/// raw options - approve by password, permanent password only - so the two
+/// agree on every stored value and differ only on the unset one.
+fn hide_cm_defaulted() -> bool {
+    let allowed = match Config::get_option("allow-hide-cm").as_str() {
+        "Y" => true,
+        "N" => false,
+        _ => crate::common::DEFAULT_HIDE_CM,
+    };
+    allowed
+        && Config::get_option("approve-mode") == "password"
+        && Config::get_option("verification-method") == "use-permanent-password"
+}
+
 async fn handle(data: Data, stream: &mut Connection) {
     match data {
         Data::SystemInfo(_) => {
@@ -998,11 +1016,10 @@ async fn handle(data: Data, stream: &mut Connection) {
                         None
                     };
                 } else if name == "hide_cm" {
-                    // Upstream only answers this for Pro / custom clients, so a plain
-                    // build reads an empty string at CM startup and shows the window for
-                    // one frame before the option sync hides it again. `hide_cm()` itself
-                    // already enforces the password-mode precondition.
-                    value = Some(hbb_common::password_security::hide_cm().to_string());
+                    // Upstream answers this only for Pro / custom clients, so a plain
+                    // build reads an empty string at CM startup and shows the window
+                    // for one frame before the option sync hides it again.
+                    value = Some(hide_cm_defaulted().to_string());
                 } else if name == "voice-call-input" {
                     value = crate::audio_service::get_voice_call_input_device();
                 } else if name == "unlock-pin" {

@@ -289,7 +289,12 @@ void runConnectionManagerScreen() async {
     const DesktopServerPage(),
     MyTheme.currentThemeMode(),
   );
-  final hide = await bind.cmGetConfig(name: "hide_cm") == 'true';
+  final hideCmConfig = await bind.cmGetConfig(name: "hide_cm");
+  // An empty answer means the query never reached a server, which is the normal
+  // portable case; fall back to this build's default rather than showing the
+  // window just because nobody answered.
+  final hide =
+      hideCmConfig.isEmpty ? kBuildDefaultHideCm : hideCmConfig == 'true';
   gFFI.serverModel.hideCm = hide;
   if (hide) {
     await hideCmWindow(isStartup: true);

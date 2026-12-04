@@ -96,8 +96,10 @@ class ServerModel with ChangeNotifier {
   setVerificationMethod(String method) async {
     await bind.mainSetOption(key: kOptionVerificationMethod, value: method);
     if (method != kUsePermanentPassword) {
-      await bind.mainSetOption(
-          key: 'allow-hide-cm', value: bool2option('allow-hide-cm', false));
+      // 'N', not the empty string: a stored empty reads back as "never told",
+      // which would hand this build's default over and silently re-enable
+      // hiding the moment the constraint is satisfied again.
+      await bind.mainSetOption(key: 'allow-hide-cm', value: 'N');
     }
   }
 
@@ -116,8 +118,7 @@ class ServerModel with ChangeNotifier {
   setApproveMode(String mode) async {
     await bind.mainSetOption(key: kOptionApproveMode, value: mode);
     if (mode != 'password') {
-      await bind.mainSetOption(
-          key: 'allow-hide-cm', value: bool2option('allow-hide-cm', false));
+      await bind.mainSetOption(key: 'allow-hide-cm', value: 'N');
     }
   }
 
@@ -145,8 +146,8 @@ class ServerModel with ChangeNotifier {
     final verificationMethod =
         bind.mainGetOptionSync(key: kOptionVerificationMethod);
     final approveMode = bind.mainGetOptionSync(key: kOptionApproveMode);
-    _hideCm = option2bool(
-        'allow-hide-cm', bind.mainGetOptionSync(key: 'allow-hide-cm'));
+    _hideCm = optionOr(
+        bind.mainGetOptionSync(key: 'allow-hide-cm'), kBuildDefaultHideCm);
     if (!(approveMode == 'password' &&
         verificationMethod == kUsePermanentPassword)) {
       _hideCm = false;
@@ -237,8 +238,8 @@ class ServerModel with ChangeNotifier {
     final approveMode = await bind.mainGetOption(key: kOptionApproveMode);
     final numericOneTimePassword =
         await mainGetBoolOption(kOptionAllowNumericOneTimePassword);
-    var hideCm = option2bool(
-        'allow-hide-cm', await bind.mainGetOption(key: 'allow-hide-cm'));
+    var hideCm = optionOr(
+        await bind.mainGetOption(key: 'allow-hide-cm'), kBuildDefaultHideCm);
     if (!(approveMode == 'password' &&
         verificationMethod == kUsePermanentPassword)) {
       hideCm = false;

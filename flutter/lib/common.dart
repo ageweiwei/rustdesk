@@ -1613,6 +1613,18 @@ String translate(String name) {
 // This function must be kept the same as the one in rust and sciter code.
 // rust: libs/hbb_common/src/config.rs -> option2bool()
 // sciter: Does not have the function, but it should be kept the same.
+/// Read a stored option as three states: yes, no, never told.
+///
+/// `option2bool` cannot serve the build-default switches. Outside the allow-/
+/// enable- prefixes it reads an unset value as true, and for allow- prefixed
+/// keys a false write stores an empty string, which then looks exactly like a
+/// value nobody ever set.
+bool optionOr(String value, bool defaultValue) {
+  if (value == 'Y') return true;
+  if (value == 'N') return false;
+  return defaultValue;
+}
+
 bool option2bool(String option, String value) {
   bool res;
   if (option.startsWith("enable-")) {

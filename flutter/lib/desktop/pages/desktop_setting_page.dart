@@ -1475,7 +1475,8 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
         'hide-tray',
         isServer: false,
         enabled: enabled,
-        optGetter: () => bind.mainGetLocalOption(key: 'hide-tray') == 'Y',
+        optGetter: () => optionOr(
+            bind.mainGetLocalOption(key: 'hide-tray'), kBuildDefaultHideTray),
         optSetter: (key, value) async =>
             bind.mainSetLocalOption(key: key, value: value ? 'Y' : 'N'),
       ),
@@ -1485,7 +1486,8 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
         'hide-stop-service',
         isServer: false,
         enabled: enabled,
-        optGetter: () => bind.mainGetLocalOption(key: 'hide-stop-service') == 'Y',
+        optGetter: () => optionOr(bind.mainGetLocalOption(key: 'hide-stop-service'),
+            kBuildDefaultHideStopService),
         optSetter: (key, value) async =>
             bind.mainSetLocalOption(key: key, value: value ? 'Y' : 'N'),
       ),
@@ -1696,8 +1698,12 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
               model.verificationMethod == kUsePermanentPassword;
           onHideCmChanged(bool? b) {
             if (b != null) {
+              // Explicit both ways: bool2option stores the empty string for a
+              // false 'allow-' option, and an empty value reads as "never told",
+              // which would fall through to this build's default and snap the box
+              // straight back on.
               bind.mainSetOption(
-                  key: 'allow-hide-cm', value: bool2option('allow-hide-cm', b));
+                  key: 'allow-hide-cm', value: b ? 'Y' : 'N');
             }
           }
 

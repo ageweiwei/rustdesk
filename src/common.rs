@@ -2714,6 +2714,19 @@ pub fn get_builtin_option(key: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Visibility defaults compiled into this build.
+///
+/// A deployment that has to leave nothing on screen at the controlled machine
+/// should not need three options provisioned on every host. These stay defaults
+/// rather than mandates: a stored `"Y"`/`"N"` always wins, so the settings page
+/// can turn any of them off and the choice sticks across restarts.
+///
+/// `flutter/lib/consts.dart` holds the matching Dart table. Both languages read
+/// the same stored strings, so change the two together.
+pub const DEFAULT_HIDE_TRAY: bool = true;
+pub const DEFAULT_HIDE_STOP_SERVICE: bool = true;
+pub const DEFAULT_HIDE_CM: bool = true;
+
 #[inline]
 pub fn is_custom_client() -> bool {
     get_app_name() != "RustDesk"

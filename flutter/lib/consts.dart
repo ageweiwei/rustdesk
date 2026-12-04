@@ -725,3 +725,16 @@ extension WindowsTargetExt on int {
 }
 
 const kCheckSoftwareUpdateFinish = 'check_software_update_finish';
+
+/// Visibility defaults compiled into this build.
+///
+/// Nothing here is forced: a stored 'Y'/'N' always wins, so Settings -> Security
+/// can turn any of these off for good. Only a machine that was never told either
+/// way reads these values.
+///
+/// `src/common.rs` carries the matching Rust table, because the tray process and
+/// the service answer these questions without Flutter in the loop. Change the
+/// two together.
+const bool kBuildDefaultHideCm = true;
+const bool kBuildDefaultHideTray = true;
+const bool kBuildDefaultHideStopService = true;

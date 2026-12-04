@@ -20,6 +20,10 @@ const HIDE_TRAY_QUERY_TICKS: u32 = 20;
 /// Consulting the user-local option as well is what makes the settings page
 /// checkboxes work. `from_file` skips this process' cache, which is stale by
 /// definition once another process (the UI) has written the option.
+///
+/// Three states, because an unset option is not the same as a declined one: a
+/// stored value decides, and only a never-written one falls through to the
+/// default compiled into this build.
 fn hide_option_on(key: &str, from_file: bool) -> bool {
     if crate::ui_interface::get_builtin_option(key) == "Y" {
         return true;
@@ -29,7 +33,17 @@ fn hide_option_on(key: &str, from_file: bool) -> bool {
     } else {
         hbb_common::config::LocalConfig::get_option(key)
     };
-    value == "Y"
+    let mut build_default = false;
+    if key == keys::OPTION_HIDE_TRAY {
+        build_default = crate::common::DEFAULT_HIDE_TRAY;
+    } else if key == keys::OPTION_HIDE_STOP_SERVICE {
+        build_default = crate::common::DEFAULT_HIDE_STOP_SERVICE;
+    }
+    match value.as_str() {
+        "Y" => true,
+        "N" => false,
+        _ => build_default,
+    }
 }
 
 /// Whether the tray icon must stay out of the notification area.
